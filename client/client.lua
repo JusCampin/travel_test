@@ -1,3 +1,4 @@
+-- Track the local test horse and the active trip separately.
 local horse = 0
 local trip = nil
 
@@ -5,6 +6,7 @@ local function log(message)
     print(('[travel_test] %s'):format(message))
 end
 
+-- End automatic travel and clear the map route. Keep the horse available for another trip.
 local function stopTrip(message)
     local current = trip
     if not current then return end
@@ -22,6 +24,7 @@ local function stopTrip(message)
     log(message)
 end
 
+-- Load and spawn a local horse a few steps ahead of the rider.
 local function spawnHorse(current)
     local rider = current.rider
     local model = GetHashKey(TravelTest.horseModel)
@@ -65,6 +68,7 @@ local function runTrip(current, destination)
         if not spawned then return reason end
     end
 
+    -- Wait for the game to confirm the rider is mounted before handing off to the road task.
     if GetMount(rider) ~= horse then
         TaskMountAnimal(rider, horse, -1, -1, 2.0, 1, 0.0, 0.0)
 
@@ -84,6 +88,7 @@ local function runTrip(current, destination)
 
     ClearGpsMultiRoute()
     current.gps = true
+    -- Draw the map route to the destination. The road task chooses its own path.
     StartGpsMultiRoute(GetHashKey('COLOR_YELLOW'), true, true)
     AddPointToGpsMultiRoute(destination.x, destination.y, destination.z, false)
     SetGpsMultiRouteRender(true)
@@ -93,6 +98,7 @@ local function runTrip(current, destination)
         return 'Already at the destination.'
     end
 
+    -- Issue the road task once to the mounted rider.
     current.driving = true
     Citizen.InvokeNative(
         0x79482C12482A860D, -- TaskMoveFollowRoadUsingNavmesh
@@ -121,6 +127,7 @@ local function runTrip(current, destination)
             return 'Arrived at the destination.'
         end
 
+        -- Count movement in one-meter steps so small idle shifts do not reset the stall timer.
         if #(position - lastPosition) >= 1.0 then
             lastPosition = position
             lastProgress = now
@@ -140,6 +147,7 @@ local function runTrip(current, destination)
     end
 end
 
+-- Cancel the trip and remove the test horse, including when the resource stops.
 local function clearTest()
     local current = trip
     stopTrip('Travel cancelled.')
@@ -167,6 +175,7 @@ RegisterCommand('traveltest', function(_, args)
         return
     end
 
+    -- Three coordinates in F8 override the configured destination for this trip.
     local destination = TravelTest.destination
     if #args > 0 then
         local x, y, z = tonumber(args[1]), tonumber(args[2]), tonumber(args[3])
